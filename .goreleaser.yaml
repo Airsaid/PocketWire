@@ -1,0 +1,33 @@
+version: 2
+
+project_name: pocketwire
+
+builds:
+  - id: pocketwire
+    main: ./cmd/pocketwire
+    binary: pocketwire
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/Airsaid/PocketWire/internal/cli.version={{.Version}}
+
+archives:
+  - id: pocketwire
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - README.zh-CN.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github

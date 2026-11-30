@@ -1,0 +1,73 @@
+name: Bug report
+description: Report something that does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. pocketwire setup
+        2. pocketwire up
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `pocketwire doctor --json`
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PocketWire version
+      placeholder: output of `pocketwire version`
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model
+      placeholder: e.g. Xiaomi 15
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: e.g. Android 16 (HyperOS 3)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Computer OS
+      placeholder: e.g. macOS 26.1
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - USB
+        - Tailscale
+        - LAN
+        - Emulator
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Command output
+      description: Paste the failing command and its full output (`--json` if possible).
+      render: text
