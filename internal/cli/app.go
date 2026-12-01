@@ -90,7 +90,11 @@ var aliases = map[string]string{"-h": "help", "--help": "help", "--version": "ve
 func Main(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	a := &App{stdout: os.Stdout, stderr: os.Stderr}
+	return run(ctx, args, os.Stdout, os.Stderr)
+}
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	a := &App{stdout: stdout, stderr: stderr}
 	rest, err := a.takeGlobals(args, true)
 	if err != nil {
 		return a.finish(nil, err)
