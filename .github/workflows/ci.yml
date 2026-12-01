@@ -58,7 +58,11 @@ jobs:
   vulncheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: golang/govulncheck-action@v1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version-input: ''
           go-version-file: go.mod
+      - name: Install govulncheck
+        run: GOTOOLCHAIN=auto go install golang.org/x/vuln/cmd/govulncheck@latest
+      - name: govulncheck (with the Go version from go.mod)
+        run: govulncheck ./...
