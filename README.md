@@ -7,9 +7,19 @@ English | [中文](README.zh-CN.md)
 [![Go](https://img.shields.io/github/go-mod/go-version/Airsaid/PocketWire)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Build, install, and run an Android app on your phone over USB, on the same LAN, or from another network over Tailscale. Use Android Studio to run and debug, or use the CLI to deploy from a Gradle project and read the app’s logs.
+Run and debug apps on your Android phone, even when it’s somewhere else. Use Android Studio as usual, or build, install, and launch your app with one command: `pocketwire run`.
 
-## Install
+## Ask your AI agent to install PocketWire
+
+Copy this prompt into Codex, Claude Code, or another coding agent:
+
+> Install PocketWire for me using the README at <https://github.com/Airsaid/PocketWire>. Prefer the official prebuilt binary for my OS and architecture, and reuse adb if it’s already installed. Verify the installation with `pocketwire version`, then run `pocketwire init` to install the agent guide. When you’re done, tell me how to run my current Android project on my phone.
+
+`pocketwire init` installs the skill in the agent directories it detects. Other agents can run `pocketwire guide` to read the guide for the installed version in the current session.
+
+Once installed, try asking: “Run my current Android project on my phone, then check the app’s crash logs.”
+
+## Manual installation
 
 Install PocketWire in one of these ways:
 

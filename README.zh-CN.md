@@ -7,9 +7,19 @@
 [![Go](https://img.shields.io/github/go-mod/go-version/Airsaid/PocketWire)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-用 USB 连接手机、在同一局域网内，或通过 Tailscale 异地连接，都可以在真机上运行 Android 应用。你可以在 Android Studio 里运行和调试，也可以用命令行构建 Gradle 工程、安装应用并查看日志。
+即使手机不在身边，也能在 Android 真机上运行和调试应用。用 Android Studio 照常调试，或用 `pocketwire run` 一条命令构建、安装并启动应用。
 
-## 安装
+## 让 AI 帮你安装
+
+把这段话复制给 Codex、Claude Code 或其他编程智能体：
+
+> 请按 <https://github.com/Airsaid/PocketWire> 的 README 为我安装 PocketWire。优先使用适合当前系统和架构的官方预编译版本，复用已有的 adb。安装后运行 `pocketwire version` 验证，并用 `pocketwire init` 安装使用指南。完成后告诉我，怎么把当前 Android 工程运行到手机上。
+
+`pocketwire init` 会把技能安装到检测到的智能体目录。其他智能体可以直接运行 `pocketwire guide`，在当前会话中读取与已安装版本配套的指南。
+
+安装好后可以直接说：“把当前 Android 工程运行到我的手机上，启动后看看有没有崩溃日志。”
+
+## 手动安装
 
 任选一种方式安装 PocketWire：
 
