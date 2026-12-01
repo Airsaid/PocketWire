@@ -18,7 +18,7 @@
 任选一种方式安装 PocketWire：
 
 1. **预编译二进制**：从 [Releases](https://github.com/Airsaid/PocketWire/releases) 下载对应平台的压缩包，解压后把 `pocketwire` 放进 `PATH`。
-2. **Go**（需要 Go 1.25+）：
+2. **Go**（需要 Go 1.26+）：
 
 ```sh
 go install github.com/Airsaid/PocketWire/cmd/pocketwire@latest

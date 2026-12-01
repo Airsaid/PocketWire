@@ -18,7 +18,7 @@ Use your Android phone from anywhere: plugged in over USB, or remotely over Tail
 Install PocketWire in one of these ways:
 
 1. **Prebuilt binary**: download the archive for your platform from [Releases](https://github.com/Airsaid/PocketWire/releases), extract it, and put `pocketwire` on your `PATH`.
-2. **Go** (Go 1.25+):
+2. **Go** (Go 1.26+):
 
 ```sh
 go install github.com/Airsaid/PocketWire/cmd/pocketwire@latest

@@ -4,7 +4,7 @@ Thanks for your interest in PocketWire! Bug reports, feature requests, and pull 
 
 ## Development
 
-Requirements: Go 1.25+ and Android SDK Platform-Tools (`adb`). A real phone or an emulator is useful for manual testing.
+Requirements: Go 1.26+ and Android SDK Platform-Tools (`adb`). A real phone or an emulator is useful for manual testing.
 
 ```sh
 make build      # builds bin/pocketwire

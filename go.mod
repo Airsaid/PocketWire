@@ -1,3 +1,3 @@
 module github.com/Airsaid/PocketWire
 
-go 1.25
+go 1.26
