@@ -3,19 +3,18 @@ package cli
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Airsaid/PocketWire/internal/adb"
 	"github.com/Airsaid/PocketWire/internal/delta"
-	"github.com/Airsaid/PocketWire/internal/uitree"
 )
 
 const (
@@ -24,14 +23,6 @@ const (
 	chunkTimeout = 2 * time.Minute
 	maxDrops     = 6
 	maxPieces    = 500
-)
-
-// Phones such as Xiaomi (HyperOS) ask on screen to confirm each install over
-// adb and cancel it after a few seconds; these are the system apps that ask
-// and the buttons that go ahead.
-var (
-	installerApps = []string{"com.miui.securitycenter", "com.android.packageinstaller", "com.google.android.packageinstaller"}
-	confirmLabels = []string{"继续安装", "安装", "Continue installation", "Continue installing", "Install"}
 )
 
 // install puts the APK on the phone. Over USB it installs directly. Over the
@@ -171,6 +162,11 @@ func (a *App) planDelta(ctx context.Context, t *target, pkg string, data []byte)
 		return "", nil
 	}
 	return base, ops
+}
+
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 func changedBytes(data []byte, ops []delta.Op) []byte {
@@ -321,58 +317,6 @@ func (a *App) reconnect(ctx context.Context, t *target) (*target, error) {
 		return nil, fmt.Errorf("%s is %s", t.Serial, state)
 	}
 	return t, nil
-}
-
-// whileConfirming runs install and meanwhile taps the phone's own install
-// confirmation whenever it shows.
-func (a *App) whileConfirming(ctx context.Context, t *target, install func()) {
-	wctx, cancel := context.WithCancel(ctx)
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		a.confirmPrompts(wctx, t)
-	}()
-	install()
-	cancel()
-	wg.Wait()
-}
-
-func (a *App) confirmPrompts(ctx context.Context, t *target) {
-	for sleep(ctx, 700*time.Millisecond) == nil {
-		out, err := a.shortShell(ctx, t, "dumpsys window | grep -m1 mCurrentFocus")
-		if err != nil {
-			continue
-		}
-		if focus := parseFocus(out); focus != "" && !fromInstaller(focus) {
-			continue
-		}
-		snap, err := a.dumpUI(ctx, t)
-		if err != nil {
-			continue
-		}
-		if n := confirmButton(snap.Nodes); n != nil && a.input(ctx, t, fmt.Sprintf("tap %d %d", n.X, n.Y)) == nil {
-			fmt.Fprintf(a.stderr, "confirmed the install prompt on the phone (%q)\n", n.Text)
-		}
-	}
-}
-
-func fromInstaller(component string) bool {
-	pkg, _, _ := strings.Cut(component, "/")
-	return slices.Contains(installerApps, pkg)
-}
-
-// confirmButton finds the button that goes ahead with the install in a
-// prompt from a system installer, matching its label exactly.
-func confirmButton(nodes []uitree.Node) *uitree.Node {
-	for _, label := range confirmLabels {
-		for i, n := range nodes {
-			if n.Clickable && n.Enabled && n.Text == label && slices.Contains(installerApps, n.Package) {
-				return &nodes[i]
-			}
-		}
-	}
-	return nil
 }
 
 // shortShell runs a quick command on the phone, giving up if the connection

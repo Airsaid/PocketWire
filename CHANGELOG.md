@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking change.** PocketWire now focuses on connecting Android devices, deploying apps, and reading logs. The `screenshot`, `ui`, `tap`, `wait`, `type`, `keyboard`, `key`, `swipe`, `scroll`, `mirror`, `shell`, `adb`, and `open` commands have been removed. Automatic confirmation of recognized system install prompts remains part of APK installation.
+
 ## [0.1.1] - 2026-12-01
 
 ### Changed

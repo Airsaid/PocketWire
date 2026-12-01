@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -42,7 +41,7 @@ func (r setupResult) Text() string {
 	for _, w := range r.Warnings {
 		fmt.Fprintf(&b, "warning: %s\n", w)
 	}
-	b.WriteString("\nFrom now on: `pocketwire up` connects it for Android Studio, and every other command connects by itself.\n")
+	b.WriteString("\nRun `pocketwire run` in your Android project, or `pocketwire up` to connect for Android Studio.\n")
 	b.WriteString("For AI agents: `pocketwire init` installs the pocketwire skill.")
 	return b.String()
 }
@@ -175,7 +174,7 @@ func cmdSetup(ctx context.Context, a *App, args []string) (any, error) {
 	}
 	res.Connected = t
 	if !dev.HasKind(config.KindTailscale) {
-		w := "no Tailscale address on the phone, so it is reachable only on the same network. Install Tailscale on the phone, sign in to the same tailnet as this computer, then run `pocketwire up` once while it is on USB or on this Wi-Fi"
+		w := "no Tailscale address on the phone, so it is reachable on this network. To use it away from this LAN, install Tailscale on the phone, sign in to the same tailnet as this computer, then run `pocketwire up` once while it is on USB or on this Wi-Fi"
 		if otherVPN {
 			w += ". Another VPN app is on now; Android runs one VPN at a time, so Tailscale has to be the active one"
 		}
@@ -189,7 +188,7 @@ func cmdSetup(ctx context.Context, a *App, args []string) (any, error) {
 		res.Warnings = append(res.Warnings, w+"; it still works over USB")
 	}
 	if a.tailscale(ctx) == nil {
-		res.Warnings = append(res.Warnings, "Tailscale is not installed on this computer: "+installHint(toolTailscale)+", then sign in")
+		res.Warnings = append(res.Warnings, "For use away from this LAN, install Tailscale on this computer: "+installHint(toolTailscale)+", then sign in")
 	}
 	return res, nil
 }
@@ -633,7 +632,7 @@ func (a *App) tailscaleSummary(ctx context.Context, phone string) string {
 }
 
 func relayNote(relay string) string {
-	return fmt.Sprintf("no direct connection, traffic goes through Tailscale relay %q: commands work but are slower, and installs or screenshots may drop", relay)
+	return fmt.Sprintf("no direct connection, traffic goes through Tailscale relay %q: APK transfers may be slower or interrupted", relay)
 }
 
 const relayFix = "a direct connection needs IPv6 on both networks or a less strict NAT; where relays are blocked or slow (such as mainland China), run your own DERP relay"
@@ -652,7 +651,7 @@ type devicesResult struct {
 
 func (r devicesResult) Text() string {
 	if len(r.Devices) == 0 {
-		return "No phones. Plug one in by USB and run `pocketwire setup`."
+		return "No phones. Connect one by USB and allow USB debugging."
 	}
 	var b strings.Builder
 	for _, d := range r.Devices {
@@ -823,7 +822,7 @@ func cmdDoctor(ctx context.Context, a *App, args []string) (any, error) {
 	st := a.tailscale(ctx)
 	switch {
 	case st == nil:
-		add("tailscale", "warn", "not installed on this computer; the phone is reachable only on the same network", installHint(toolTailscale)+", open it and sign in")
+		add("tailscale", "warn", "not installed on this computer; optional for USB and LAN", "for remote access, "+installHint(toolTailscale)+", then open it and sign in")
 	case !st.Running():
 		add("tailscale", "warn", "installed but "+st.BackendState, "open Tailscale and connect")
 	default:
@@ -839,9 +838,7 @@ func cmdDoctor(ctx context.Context, a *App, args []string) (any, error) {
 		add("phone", "fail", asError(err).Msg, asError(err).Hint)
 		return res, nil
 	}
-	if dev == nil {
-		add("phone", "fail", "no phone is set up", "plug the phone in by USB and run `pocketwire setup`")
-	} else {
+	if dev != nil {
 		add("phone", "ok", fmt.Sprintf("%s (%s, Android %s)", name, dev.Product, dev.Android), "")
 		if dev.HasKind(config.KindTailscale) {
 			detail := "the phone has a Tailscale address"
@@ -866,24 +863,19 @@ func cmdDoctor(ctx context.Context, a *App, args []string) (any, error) {
 			add("phone tailscale", "warn", "no Tailscale address saved; away from this network the phone cannot be reached",
 				"install Tailscale on the phone, sign in to the same tailnet, make it the active VPN, then run `pocketwire up` with the phone on USB")
 		}
-		if t, err := a.device(ctx); err != nil {
-			add("connection", "fail", asError(err).Msg, asError(err).Hint)
-		} else {
-			add("connection", "ok", t.describe(), "")
-			if t.Network == config.KindTailscale && dev.TailscaleName != "" {
-				a.tsLoaded = false
-				if st := a.tailscale(ctx); st != nil {
-					if n := st.PeerByName(dev.TailscaleName); n != nil && n.Relayed() {
-						add("phone path", "warn", relayNote(n.Relay), relayFix)
-					}
+	}
+	if t, err := a.device(ctx); err != nil {
+		add("connection", "fail", asError(err).Msg, asError(err).Hint)
+	} else {
+		add("connection", "ok", t.describe(), "")
+		if dev != nil && t.Network == config.KindTailscale && dev.TailscaleName != "" {
+			a.tsLoaded = false
+			if st := a.tailscale(ctx); st != nil {
+				if n := st.PeerByName(dev.TailscaleName); n != nil && n.Relayed() {
+					add("phone path", "warn", relayNote(n.Relay), relayFix)
 				}
 			}
 		}
-	}
-	if p, err := exec.LookPath("scrcpy"); err == nil {
-		add("scrcpy", "ok", p, "")
-	} else {
-		add("scrcpy", "warn", "not installed; only `pocketwire mirror` needs it", installHint(toolScrcpy))
 	}
 	if dirs := installedSkills(); len(dirs) > 0 {
 		add("agent skill", "ok", strings.Join(dirs, ", "), "")

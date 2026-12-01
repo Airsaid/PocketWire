@@ -1,11 +1,9 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"image/png"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -14,7 +12,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 )
 
 type runResult struct {
@@ -24,6 +21,7 @@ type runResult struct {
 	APK          string `json:"apk"`
 	Activity     string `json:"activity"`
 	LaunchTimeMs int    `json:"launchTimeMs,omitempty"`
+	deviceFlag   string
 }
 
 func (r runResult) Text() string {
@@ -31,7 +29,11 @@ func (r runResult) Text() string {
 	if r.LaunchTimeMs > 0 {
 		s += fmt.Sprintf(" in %d ms", r.LaunchTimeMs)
 	}
-	return s + "\nNext: `pocketwire ui` to see the screen, `pocketwire logs " + r.Package + "` for its log."
+	logs := "pocketwire logs " + r.Package
+	if r.deviceFlag != "" {
+		logs += " -d " + shellQuote(r.deviceFlag)
+	}
+	return s + "\nView logs: " + logs
 }
 
 func cmdRun(ctx context.Context, a *App, args []string) (any, error) {
@@ -84,7 +86,7 @@ func cmdRun(ctx context.Context, a *App, args []string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return runResult{Device: t.describe(), Transport: t.Transport, Package: appID, APK: apk, Activity: activity, LaunchTimeMs: ms}, nil
+	return runResult{Device: t.describe(), Transport: t.Transport, Package: appID, APK: apk, Activity: activity, LaunchTimeMs: ms, deviceFlag: a.deviceArg}, nil
 }
 
 func upperFirst(s string) string {
@@ -263,7 +265,7 @@ func (a *App) launch(ctx context.Context, t *target, pkg, activity string, resta
 		component = pkg + "/" + component
 	}
 	if component == "" {
-		return "", 0, errorf(exitNotFound, "check the package name with `pocketwire shell pm list packages <part-of-name>`", "%s is not installed or has no launcher activity", pkg)
+		return "", 0, errorf(exitNotFound, "check the installed package name, or use `pocketwire launch <package> --activity <activity>` to start a specific activity", "%s is not installed or has no launcher activity", pkg)
 	}
 	if restart {
 		_, _ = a.adb.Shell(ctx, t.Serial, "am force-stop "+shellQuote(pkg))
@@ -316,7 +318,7 @@ func cmdLaunch(ctx context.Context, a *App, args []string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return runResult{Device: t.describe(), Transport: t.Transport, Package: pos[0], Activity: component, LaunchTimeMs: ms}, nil
+	return runResult{Device: t.describe(), Transport: t.Transport, Package: pos[0], Activity: component, LaunchTimeMs: ms, deviceFlag: a.deviceArg}, nil
 }
 
 func cmdStop(ctx context.Context, a *App, args []string) (any, error) {
@@ -335,25 +337,6 @@ func cmdStop(ctx context.Context, a *App, args []string) (any, error) {
 		return nil, err
 	}
 	return messageResult{Message: "stopped " + pos[0]}, nil
-}
-
-func cmdOpen(ctx context.Context, a *App, args []string) (any, error) {
-	pos, err := a.parse(newFlags("open"), "pocketwire open <url>", args)
-	if err != nil {
-		return nil, err
-	}
-	if len(pos) != 1 {
-		return nil, errorf(exitUsage, "usage: pocketwire open <url>", "name one URL or deep link")
-	}
-	t, err := a.device(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out, err := a.adb.Combined(ctx, "-s", t.Serial, "shell", "am start -W -a android.intent.action.VIEW -d "+shellQuote(pos[0]))
-	if err != nil || strings.Contains(out, "Error") {
-		return nil, errorf(exitError, "check that an installed app handles this link", "open %s failed: %s", pos[0], strings.TrimSpace(out))
-	}
-	return messageResult{Message: "opened " + pos[0]}, nil
 }
 
 type logsResult struct {
@@ -476,44 +459,4 @@ func crashLinesFor(lines []string, pkg string) []string {
 		}
 	}
 	return out
-}
-
-type shotResult struct {
-	Path   string `json:"path"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
-}
-
-func (r shotResult) Text() string { return fmt.Sprintf("%s (%dx%d)", r.Path, r.Width, r.Height) }
-
-func cmdScreenshot(ctx context.Context, a *App, args []string) (any, error) {
-	fs := newFlags("screenshot")
-	out := fs.String("out", "", "where to save the PNG (default: a new file in the temp directory)")
-	if _, err := a.parse(fs, "pocketwire screenshot [--out file.png]", args); err != nil {
-		return nil, err
-	}
-	t, err := a.device(ctx)
-	if err != nil {
-		return nil, err
-	}
-	data, err := a.adb.Output(ctx, "-s", t.Serial, "exec-out", "screencap", "-p")
-	if err != nil {
-		return nil, err
-	}
-	img, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, errorf(exitError, "unlock the phone and try again", "the phone did not return a PNG screenshot")
-	}
-	path := *out
-	if path == "" {
-		path = filepath.Join(os.TempDir(), "pocketwire", "screen-"+time.Now().Format("20060102-150405.000")+".png")
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
-		return nil, err
-	}
-	abs, _ := filepath.Abs(path)
-	return shotResult{Path: abs, Width: img.Width, Height: img.Height}, nil
 }

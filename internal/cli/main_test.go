@@ -11,15 +11,7 @@ import (
 	"testing"
 )
 
-const fakeScreen = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">
-<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.example" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]">
-<node index="0" text="Continue" resource-id="com.example:id/next" class="android.widget.Button" package="com.example" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[100,1000][500,1200]" />
-</node>
-</hierarchy>`
-
-// fakeADB installs a shell script as adb that lists the given `adb devices -l`
-// lines, answers UI dumps with fakeScreen, and records every call. It returns
-// the path of the call log.
+// fakeADB lists the given `adb devices -l` entries and records every call.
 func fakeADB(t *testing.T, devices string) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -27,22 +19,15 @@ func fakeADB(t *testing.T, devices string) string {
 	}
 	dir := t.TempDir()
 	calls := filepath.Join(dir, "calls.log")
-	screen := filepath.Join(dir, "screen.xml")
-	if err := os.WriteFile(screen, []byte(fakeScreen), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	script := `#!/bin/sh
-echo "$*" >> '` + calls + `'
-if [ "$1" = devices ]; then
-	printf 'List of devices attached\n` + devices + `\n'
-	exit 0
-fi
-if [ "$3" = shell ]; then
-	case "$4" in
-	*uiautomator*) echo '` + uiMarker + `'; cat '` + screen + `' ;;
-	esac
-fi
+printf '%s\n' "$*" >> "$FAKE_ADB_CALLS"
+case "$1" in
+	devices) printf 'List of devices attached\n%s\n' "$FAKE_ADB_DEVICES" ;;
+	connect) echo "failed to connect to $2: Connection refused" >&2; exit 1 ;;
+esac
 `
+	t.Setenv("FAKE_ADB_CALLS", calls)
+	t.Setenv("FAKE_ADB_DEVICES", devices)
 	adbPath := filepath.Join(dir, "adb")
 	if err := os.WriteFile(adbPath, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -79,47 +64,83 @@ func TestVersionJSON(t *testing.T) {
 }
 
 func TestUnknownCommand(t *testing.T) {
-	code, _, stderr := runCLI(t, "fly")
-	if code != exitUsage || !strings.Contains(stderr, "pocketwire help") {
-		t.Fatalf("code %d, stderr %q", code, stderr)
+	for _, name := range []string{"fly", "mirror", "screenshot", "ui", "look", "tap", "wait", "type", "keyboard", "key", "swipe", "scroll", "shell", "adb", "open"} {
+		t.Run(name, func(t *testing.T) {
+			code, _, stderr := runCLI(t, name)
+			if code != exitUsage || !strings.Contains(stderr, `unknown command "`+name+`"`) || !strings.Contains(stderr, "pocketwire help") {
+				t.Fatalf("code %d, stderr %q", code, stderr)
+			}
+		})
 	}
 }
 
-func TestNoPhone(t *testing.T) {
-	fakeADB(t, "")
-	code, stdout, _ := runCLI(t, "--json", "ui")
-	out := decodeJSON(t, stdout)
-	if code != exitDevice || out["ok"] != false || out["hint"] == nil {
-		t.Fatalf("code %d, output %v", code, out)
+func TestLogsSelectsDevice(t *testing.T) {
+	for _, tc := range []struct {
+		name, devices, selected string
+		args                    []string
+	}{
+		{"single online device", "USB123 device", "USB123", nil},
+		{"explicit device", "USB123 device\nemulator-5554 device", "emulator-5554", []string{"-d", "emulator-5554"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := fakeADB(t, tc.devices)
+			code, _, stderr := runCLI(t, append(tc.args, "logs")...)
+			if code != 0 {
+				t.Fatalf("code %d, stderr %q", code, stderr)
+			}
+			log, err := os.ReadFile(calls)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(log), "-s "+tc.selected+" logcat ") {
+				t.Fatalf("expected logcat on %s; adb calls:\n%s", tc.selected, log)
+			}
+		})
 	}
 }
 
-func TestUIAndTapOnEmulator(t *testing.T) {
-	calls := fakeADB(t, "emulator-5554          device product:sdk model:sdk device:emu")
-
-	code, stdout, stderr := runCLI(t, "-d", "emulator-5554", "ui")
-	if code != 0 || !strings.Contains(stdout, `Button "Continue" id=next @300,1100`) {
-		t.Fatalf("ui: code %d, stdout %q, stderr %q", code, stdout, stderr)
+func TestLogsDeviceErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name, devices string
+		args          []string
+		code          int
+		error, hint   string
+	}{
+		{"no device", "", nil, exitDevice, "no phone", "USB debugging"},
+		{"multiple devices", "USB123 device\nemulator-5554 device", nil, exitUsage, "several devices", "-d"},
+		{"offline", "USB123 offline", []string{"-d", "USB123"}, exitDevice, "offline", "USB"},
+		{"failed connection", "", []string{"-d", "192.0.2.1:5555"}, exitDevice, "Connection refused", "192.0.2.1:5555"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fakeADB(t, tc.devices)
+			code, stdout, _ := runCLI(t, append(tc.args, "--json", "logs")...)
+			out := decodeJSON(t, stdout)
+			message, _ := out["error"].(string)
+			hint, _ := out["hint"].(string)
+			if code != tc.code || out["ok"] != false || !strings.Contains(message, tc.error) || !strings.Contains(hint, tc.hint) {
+				t.Fatalf("code %d, output %v", code, out)
+			}
+		})
 	}
+}
 
-	code, stdout, stderr = runCLI(t, "-d", "emulator-5554", "--json", "tap", "Continue")
-	out := decodeJSON(t, stdout)
-	if code != 0 || out["x"] != 300.0 || out["y"] != 1100.0 {
-		t.Fatalf("tap: code %d, output %v, stderr %q", code, out, stderr)
-	}
-	log, err := os.ReadFile(calls)
-	if err != nil {
+func TestDoctorWithConnectedUSB(t *testing.T) {
+	fakeADB(t, "USB123 device")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tailscale"), []byte("#!/bin/sh\necho '{\"BackendState\":\"Stopped\"}'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(log), "-s emulator-5554 shell input tap 300 1100") {
-		t.Fatalf("no tap sent; adb calls:\n%s", log)
+	t.Setenv("PATH", dir)
+	code, stdout, stderr := runCLI(t, "doctor")
+	if code != 0 || !strings.Contains(stdout, "USB123") || strings.Contains(stdout, "scrcpy") {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }
 
-func TestTapNotFound(t *testing.T) {
-	fakeADB(t, "emulator-5554          device product:sdk model:sdk device:emu")
-	code, _, stderr := runCLI(t, "-d", "emulator-5554", "tap", "Missing")
-	if code != exitNotFound || !strings.Contains(stderr, "pocketwire ui") {
-		t.Fatalf("code %d, stderr %q", code, stderr)
+func TestRunResultSuggestsPackageLogs(t *testing.T) {
+	result := runResult{Package: "com.example.app", Activity: "com.example.app/.Main", Device: "USB123 over USB"}
+	text := result.Text()
+	if !strings.Contains(text, "pocketwire logs com.example.app") || strings.Contains(text, "pocketwire ui") {
+		t.Fatalf("run success text: %q", text)
 	}
 }

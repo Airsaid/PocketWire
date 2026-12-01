@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"regexp"
 	"runtime/debug"
 	"strings"
 	"syscall"
@@ -43,49 +42,27 @@ type App struct {
 
 type handler func(context.Context, *App, []string) (any, error)
 
-type command struct {
-	run handler
-	raw bool
+var commands = map[string]handler{
+	"setup":   cmdSetup,
+	"up":      cmdUp,
+	"down":    cmdDown,
+	"status":  cmdStatus,
+	"devices": cmdDevices,
+	"default": cmdDefault,
+	"remove":  cmdRemove,
+	"doctor":  cmdDoctor,
+	"run":     cmdRun,
+	"install": cmdInstall,
+	"launch":  cmdLaunch,
+	"stop":    cmdStop,
+	"logs":    cmdLogs,
+	"guide":   cmdGuide,
+	"init":    cmdInit,
+	"version": cmdVersion,
+	"help":    cmdHelp,
 }
 
-var commands map[string]command
-
-func init() {
-	commands = map[string]command{
-		"setup":      {run: cmdSetup},
-		"up":         {run: cmdUp},
-		"down":       {run: cmdDown},
-		"status":     {run: cmdStatus},
-		"devices":    {run: cmdDevices},
-		"default":    {run: cmdDefault},
-		"remove":     {run: cmdRemove},
-		"doctor":     {run: cmdDoctor},
-		"run":        {run: cmdRun},
-		"install":    {run: cmdInstall},
-		"launch":     {run: cmdLaunch},
-		"stop":       {run: cmdStop},
-		"open":       {run: cmdOpen},
-		"logs":       {run: cmdLogs},
-		"screenshot": {run: cmdScreenshot},
-		"ui":         {run: cmdUI},
-		"tap":        {run: cmdTap},
-		"wait":       {run: cmdWait},
-		"swipe":      {run: cmdSwipe},
-		"scroll":     {run: cmdScroll},
-		"type":       {run: cmdType},
-		"key":        {run: cmdKey},
-		"keyboard":   {run: cmdKeyboard},
-		"shell":      {run: cmdShell, raw: true},
-		"adb":        {run: cmdADB, raw: true},
-		"mirror":     {run: cmdMirror, raw: true},
-		"guide":      {run: cmdGuide},
-		"init":       {run: cmdInit},
-		"version":    {run: cmdVersion},
-		"help":       {run: cmdHelp},
-	}
-}
-
-var aliases = map[string]string{"-h": "help", "--help": "help", "--version": "version", "-v": "version", "look": "ui"}
+var aliases = map[string]string{"-h": "help", "--help": "help", "--version": "version", "-v": "version"}
 
 func Main(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -111,11 +88,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return a.finish(nil, errorf(exitUsage, "run `pocketwire help` to list commands", "unknown command %q", rest[0]))
 	}
-	cmdArgs, err := a.takeGlobals(rest[1:], cmd.raw)
+	cmdArgs, err := a.takeGlobals(rest[1:], false)
 	if err != nil {
 		return a.finish(nil, err)
 	}
-	res, err := cmd.run(ctx, a, cmdArgs)
+	res, err := cmd(ctx, a, cmdArgs)
 	if ctx.Err() != nil {
 		return 130
 	}
@@ -123,7 +100,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 // takeGlobals removes --json and -d/--device. Leading mode stops at the first
-// other argument, so that pass-through commands keep their own arguments untouched.
+// other argument so the caller can look up the command first.
 func (a *App) takeGlobals(args []string, leading bool) ([]string, error) {
 	var out []string
 	for i := 0; i < len(args); i++ {
@@ -233,9 +210,9 @@ func hintFor(msg string) string {
 	case strings.Contains(msg, "INJECT_EVENTS"):
 		return "on Xiaomi/HyperOS, turn on Developer options › USB debugging (Security settings)"
 	case strings.Contains(msg, "INSTALL_FAILED_UPDATE_INCOMPATIBLE"):
-		return "the installed app has another signature; uninstall it with `pocketwire adb uninstall <package>` first"
+		return "sign the APK with the same key as the installed app, or uninstall the existing app on the phone first"
 	case strings.Contains(msg, "INSTALL_FAILED_VERSION_DOWNGRADE"):
-		return "a newer version is installed; uninstall it, or use `pocketwire adb install -r -d <apk>`"
+		return "build an APK with a version code at least as high as the installed version"
 	case strings.Contains(msg, "device offline"), strings.Contains(msg, "device '") && strings.Contains(msg, "not found"):
 		return "run `pocketwire up` to reconnect, or `pocketwire doctor` to see what is wrong"
 	}
@@ -286,11 +263,7 @@ func (a *App) parse(fs *flag.FlagSet, usage string, args []string) ([]string, er
 				fs.PrintDefaults()
 				return nil, exitStatus(0)
 			}
-			hint := "usage: " + usage
-			if negativeNumber.MatchString(strings.TrimPrefix(err.Error(), "flag provided but not defined: ")) {
-				hint = "put -- before negative numbers, e.g. `pocketwire swipe -- 100 200 -50 300`"
-			}
-			return nil, errorf(exitUsage, hint, "%v", err)
+			return nil, errorf(exitUsage, "usage: "+usage, "%v", err)
 		}
 		head = fs.Args()
 		if len(head) == 0 {
@@ -301,8 +274,6 @@ func (a *App) parse(fs *flag.FlagSet, usage string, args []string) ([]string, er
 	}
 	return append(pos, tail...), nil
 }
-
-var negativeNumber = regexp.MustCompile(`^-\d+$`)
 
 type stringList []string
 
@@ -393,11 +364,22 @@ func cmdHelp(_ context.Context, a *App, _ []string) (any, error) {
 	return nil, nil
 }
 
-const helpText = `pocketwire — use an Android phone from anywhere, by hand or from an AI agent.
+const helpText = `pocketwire — build, install and run an Android app on a local or remote device.
 
-First time (phone on USB):   pocketwire setup
-Every day:                   pocketwire up      (Android Studio sees the phone)
-Any command below connects by itself, over USB, Tailscale or the local network.
+Plug in a phone, allow USB debugging, then run this in your Android project:
+  pocketwire run             build, install and launch the app
+  pocketwire logs <package>  read its logs
+
+To unplug the phone, run pocketwire setup once over USB. On the same LAN,
+PocketWire connects directly. For use away from home, first connect the phone
+and computer to the same Tailscale network. Then use pocketwire run as usual,
+or pocketwire up for Android Studio. After a phone reboot, plug it in by USB
+and run pocketwire up once to restore network debugging.
+
+Apps
+  run [--module M] [--variant debug] [--no-build]
+  install <apk> | launch <pkg> [--restart] | stop <pkg>
+  logs [pkg] [--lines 200] [--level E] [--crash] [--follow] [--clear]
 
 Connection
   setup [--name N]           set up the phone on USB for network debugging
@@ -405,30 +387,13 @@ Connection
   down [--close]             disconnect; --close also stops network debugging
   status                     where the phone is and how it is reached
   devices | default <name> | remove <name>
-  doctor                     check everything and say how to fix it
+  doctor                     check the environment and device connection
 
-Apps
-  run [--module M] [--variant debug]     build, install and launch this project
-                             (finds the app module by itself)
-  install <apk> | launch <pkg> | stop <pkg> | open <url>
-  logs [pkg] [--lines 200] [--level E] [--crash] [--follow]
-
-Screen
-  screenshot [--out file.png]
-  ui [--all]                 list on-screen elements with tap coordinates
-  tap <text> | tap <x> <y> | tap --id <id> [--nth N] [--long]
-  wait <text> [--gone] [--timeout 10s]
-  type <text> [--enter] | key <back|home|enter|...>
-  keyboard                   one-time install of ADBKeyBoard, so type handles any text
-  swipe <x1> <y1> <x2> <y2> | scroll <up|down|left|right>
-  mirror [scrcpy args]       show and control the screen with scrcpy
-
-Other
-  shell <cmd> | adb <args>   pass through to the phone / to adb
-  guide                      the guide for AI agents
+Agent guide
+  guide                      print the guide for AI agents
   init [--dir D]             install that guide as an agent skill
 
 Global: --json (machine output), -d <name|serial> (pick a phone; also POCKETWIRE_DEVICE
 or ANDROID_SERIAL).
-Exit codes: 0 ok, 1 error, 2 usage, 3 phone unreachable, 4 element not found.
+Exit codes: 0 ok, 1 error, 2 usage, 3 phone unreachable, 4 APK or launchable app not found.
 `

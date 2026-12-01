@@ -2,60 +2,13 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/Airsaid/PocketWire/skill"
 )
-
-// passthrough runs a command attached to this terminal and reports its exit status.
-func passthrough(cmd *exec.Cmd, a *App) error {
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, a.stdout, a.stderr
-	err := cmd.Run()
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitStatus(exitErr.ExitCode())
-	}
-	return err
-}
-
-func cmdShell(ctx context.Context, a *App, args []string) (any, error) {
-	t, err := a.device(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return nil, passthrough(a.adb.Command(ctx, append([]string{"-s", t.Serial, "shell"}, args...)...), a)
-}
-
-func cmdADB(ctx context.Context, a *App, args []string) (any, error) {
-	t, err := a.device(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return nil, passthrough(a.adb.Command(ctx, append([]string{"-s", t.Serial}, args...)...), a)
-}
-
-func cmdMirror(ctx context.Context, a *App, args []string) (any, error) {
-	scrcpy, err := exec.LookPath("scrcpy")
-	if err != nil {
-		return nil, errorf(exitError, installHint(toolScrcpy), "scrcpy is not installed")
-	}
-	t, err := a.device(ctx)
-	if err != nil {
-		return nil, err
-	}
-	scArgs := []string{"-s", t.Serial}
-	if t.Transport == "tcp" && len(args) == 0 {
-		scArgs = append(scArgs, "--video-bit-rate=4M", "--max-size=1280")
-	}
-	cmd := exec.CommandContext(ctx, scrcpy, append(scArgs, args...)...)
-	cmd.Env = append(os.Environ(), "ADB="+a.adb.Path)
-	return nil, passthrough(cmd, a)
-}
 
 func cmdGuide(_ context.Context, a *App, args []string) (any, error) {
 	if _, err := a.parse(newFlags("guide"), "pocketwire guide", args); err != nil {

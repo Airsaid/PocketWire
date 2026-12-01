@@ -133,7 +133,7 @@ func unconfigured(name string, entries []adb.Entry) (*target, error) {
 	}
 	switch len(online) {
 	case 0:
-		return nil, errorf(exitDevice, "connect the phone by USB with USB debugging on, then run `pocketwire setup`", "no phone is set up or connected")
+		return nil, errorf(exitDevice, "connect the phone by USB, enable USB debugging and allow this computer on the phone", "no phone is set up or connected")
 	case 1:
 		return &target{Serial: online[0].Serial, Transport: transportOf(online[0].Serial), Network: "adb"}, nil
 	}

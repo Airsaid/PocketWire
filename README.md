@@ -7,11 +7,7 @@ English | [中文](README.zh-CN.md)
 [![Go](https://img.shields.io/github/go-mod/go-version/Airsaid/PocketWire)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Use your Android phone from anywhere: plugged in over USB, or remotely over Tailscale while you are away. PocketWire is built for both humans and AI agents.
-
-- **Set up once**: plug in USB and run `pocketwire setup`.
-- **One command afterwards**: run `pocketwire up` and Android Studio sees the phone, ready to Run or Debug. Every other command connects automatically, so `up` is optional.
-- **AI-native**: `pocketwire ui` lists on-screen elements with tap coordinates, and `tap "Sign in"`, `wait "Home"`, and `logs --crash` work directly. Every command supports `--json`, with stable exit codes and fix hints. `pocketwire init` installs the usage guide as an agent skill.
+Build, install, and run an Android app on your phone over USB, on the same LAN, or from another network over Tailscale. Use Android Studio to run and debug, or use the CLI to deploy from a Gradle project and read the app’s logs.
 
 ## Install
 
@@ -33,82 +29,64 @@ make install            # installs ~/.local/bin/pocketwire; or PREFIX=/usr/local
 ### Dependencies
 
 - **adb** (Android SDK Platform-Tools) is required. PocketWire finds it on `PATH`, under `ANDROID_HOME` / `ANDROID_SDK_ROOT`, or in the default Android Studio SDK folder.
-- **[Tailscale](https://tailscale.com)** is needed for remote use, on both the computer and the phone, signed in to the same tailnet. Install it on the phone from its app store.
-- **scrcpy** is optional and only used by `pocketwire mirror`.
+- For connections across different networks, install **Tailscale** on the computer and phone and sign both in to the same tailnet. USB and same-LAN connections work without Tailscale. [Tailscale downloads](https://tailscale.com/download)
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
 | adb | `brew install --cask android-platform-tools` | `sudo apt install adb` (or your distribution's package) | `winget install Google.PlatformTools` |
 | Tailscale | `brew install --cask tailscale` | `curl -fsSL https://tailscale.com/install.sh \| sh` | `winget install Tailscale.Tailscale` |
-| scrcpy | `brew install scrcpy` | `sudo apt install scrcpy` | `winget install Genymobile.scrcpy` |
 
 Primarily tested on macOS. Linux and Windows builds are provided but have not been tested yet; feedback is welcome.
 
-## First-time setup
+## Run on your phone
 
-1. On the phone, enable **Developer options › USB debugging**.
-2. Open Tailscale on the phone and keep it as the **active VPN**. Android allows only one VPN at a time.
-3. Connect the phone over USB, allow debugging on the phone, and check "Always allow".
-4. Run:
+Enable **Developer options › USB debugging**, connect the phone to the computer by USB, and accept the debugging authorization on the phone.
 
-```sh
-pocketwire setup          # detects the phone, enables network debugging, records Tailscale and LAN addresses
-pocketwire init           # optional: installs the pocketwire skill for agents such as Codex and Claude Code
-```
+| Where is the phone? | How to connect |
+|---|---|
+| Plugged in by USB | With one authorized device connected, run `pocketwire run` from the project directory. You can skip `setup`. |
+| On the same LAN | Connect the computer and phone to the same LAN. While USB is connected, run `pocketwire setup` once to enable network debugging and save the LAN address. Then unplug USB. |
+| On another network | Before leaving the phone, connect both devices to the same Tailscale tailnet and keep Tailscale active on the phone. With USB connected, run `pocketwire setup` once to save the phone’s Tailscale address. Then unplug USB. |
 
-You can unplug USB afterwards.
+After setup, choose how to run the app over the network.
 
-## Daily use
-
-```sh
-pocketwire up             # connect the phone; Run / Debug directly from Android Studio
-pocketwire up --watch     # for long debugging sessions; reconnects after drops
-pocketwire run            # build, install, and launch the app from the project directory
-pocketwire status         # where the phone is and how it is connected
-pocketwire doctor         # check the environment step by step, with fixes
-```
-
-To let an AI drive the phone, just say something like "Use PocketWire to run this project, sign in, and check the home screen for errors". With the skill installed, the agent runs commands such as:
+- **Android Studio** — Run `pocketwire up`, select the phone in Android Studio, then click **Run** or **Debug**. Use `pocketwire up --watch` to reconnect after drops during a long session.
+- **CLI** — Run `pocketwire run` from the Gradle project directory. It connects automatically, builds the app, installs the APK, and launches the app. Use the package name from the result to read its logs.
 
 ```sh
 pocketwire run
-pocketwire ui
-pocketwire tap "Sign in"
-pocketwire wait "Home"
 pocketwire logs com.example.app --level W
+pocketwire logs com.example.app --crash
 ```
+
+**After the phone reboots**, reconnect USB and run `pocketwire up` to enable network debugging again. Use `pocketwire status` to see the current route or `pocketwire doctor` to diagnose a connection problem.
 
 ## Commands
 
 | Category | Commands |
 |---|---|
 | Connection | `setup` `up [--watch]` `down [--close]` `status` `devices` `default <name>` `remove <name>` `doctor` |
-| App | `run [--module M] [--variant debug] [--no-build]` (detects the app module) `install <apk>` `launch <pkg>` `stop <pkg>` `open <url>` |
+| App | `run [--module M] [--variant debug] [--no-build]`, `install <apk>`, `launch <pkg> [--restart]`, `stop <pkg>` |
 | Logs | `logs [pkg] [--lines 200] [--level E] [--crash] [--follow] [--clear]` |
-| Screen | `screenshot` `ui [--all]` `tap` `wait` `type [--enter]` `keyboard` `key` `swipe` `scroll` `mirror` |
-| Other | `shell <cmd>` `adb <args>` (phone selected automatically) `guide` `init` |
+| Agent guide | `guide` prints the usage guide. `init` installs it as a skill for agents such as Codex and Claude Code. |
+| CLI information | `help` lists commands. `version` prints the installed version. |
 
-Global flags:
+Use `--json` for machine-readable results. With several devices, select one by configured name or adb serial, for example `pocketwire -d emulator-5554 run`. Emulators need no setup. You can also select the target with `POCKETWIRE_DEVICE` or `ANDROID_SERIAL`.
 
-- `--json`: output JSON.
-- `-d <name|serial>`: choose the target when several phones are available, by configured name or adb serial (for example the emulator `emulator-5554`, which needs no `setup`). The `POCKETWIRE_DEVICE` or `ANDROID_SERIAL` environment variables work too.
-
-Non-ASCII input: `input text` only supports ASCII. Run `pocketwire keyboard` once to install [ADBKeyBoard](https://github.com/senzhk/ADBKeyBoard) on the phone. The APK is pinned to a fixed version and verified by SHA-256. After that, `type` temporarily switches to ADBKeyBoard for any text and switches back to the previous input method when done.
-
-Exit codes:
-
-- `0`: success.
-- `1`: error.
-- `2`: usage error.
-- `3`: cannot reach the phone.
-- `4`: element not found, or wait timed out.
+| Exit code | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | Other error |
+| `2` | Invalid usage |
+| `3` | Cannot reach the phone |
+| `4` | No matching APK or launchable app found |
 
 ## How it works
 
 Android's adb can connect directly to `IP:port`, so no Bonjour records or traffic relay are needed. PocketWire automates the steps you would otherwise do by hand:
 
 1. `setup` runs `adb tcpip 5555` over USB, then reads the Tailscale address (`100.64.0.0/10` or `fd7a:115c:a1e0::/48` on `tun*`) and the LAN address from the phone's `ip addr`, and saves them to the config file.
-2. Every command first makes sure the phone is connected, in this order: USB > manual address > Tailscale > LAN.
+2. Commands that need a configured phone try USB, a manually configured address, Tailscale, then LAN.
    - Candidate addresses are probed concurrently before `adb connect`.
    - After connecting, `ro.serialno` is checked so a reassigned IP never connects to the wrong device.
    - If Tailscale is installed on the computer, the address is re-resolved by node name.
@@ -128,14 +106,11 @@ Config and cache locations (set `POCKETWIRE_CONFIG` to use another config file):
 
 ## Known limitations
 
-- **Plug in USB again after a reboot**: the `adb tcpip` state is lost on reboot. Without root, it cannot persist across reboots.
 - **Security**: with network debugging on, the phone listens on port 5555 on all network interfaces. Connections still need this computer's authorized adb key, but on public Wi‑Fi the exposure is higher. Run `pocketwire down --close` when you are done.
 - **Only one VPN**: if another VPN or proxy app is active on the phone, Tailscale cannot run at the same time and the remote address is unavailable.
-- **Relayed connections are slow**: if both ends are behind strict NAT (for example the phone on cellular and the computer behind home broadband), Tailscale cannot connect directly and traffic goes through a DERP relay. Small commands such as `ui` and `tap` then take a few seconds each, and screenshots are much slower. In mainland China, connections to the official relays are also often reset. `pocketwire status` shows whether the connection is relayed. To improve it, give both ends IPv6 for direct connections, or run your own DERP relay.
-- **Non-ASCII input**: `input text` only supports ASCII. Run `pocketwire keyboard` once before typing other text; it installs the open-source [ADBKeyBoard](https://github.com/senzhk/ADBKeyBoard).
+- **Relayed connections** — When Tailscale uses a DERP relay, APK transfers can take longer. `pocketwire status` shows whether Tailscale is connected directly or through a relay.
 - **Plugging or unplugging USB drops the network connection**: some phones (for example Xiaomi / HyperOS) restart adbd when USB is plugged or unplugged, briefly dropping the network connection. The next command reconnects automatically.
 - **Xiaomi / HyperOS**: every `adb install` may show a "USB install" prompt on the phone, and the install is rejected if it is not confirmed within 10 seconds. PocketWire taps "continue install" automatically, but the phone must be unlocked with the screen on.
-- **Lock screen and secure screens**: the phone cannot be operated while locked, and screenshots of FLAG_SECURE screens may be black.
 - **Network state**: Tailscale may pause when the screen is off for a long time or the app is restricted by battery saving. For remote debugging, keep the screen on and exempt Tailscale from battery optimization.
 
 ## Contributing

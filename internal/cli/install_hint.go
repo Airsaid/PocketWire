@@ -7,7 +7,6 @@ type tool int
 const (
 	toolADB tool = iota
 	toolTailscale
-	toolScrcpy
 )
 
 var installCommands = map[tool]map[string]string{
@@ -20,11 +19,6 @@ var installCommands = map[tool]map[string]string{
 		"darwin":  "brew install --cask tailscale",
 		"linux":   "curl -fsSL https://tailscale.com/install.sh | sh",
 		"windows": "winget install Tailscale.Tailscale",
-	},
-	toolScrcpy: {
-		"darwin":  "brew install scrcpy",
-		"linux":   "sudo apt install scrcpy",
-		"windows": "winget install Genymobile.scrcpy",
 	},
 }
 

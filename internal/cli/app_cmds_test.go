@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -52,5 +53,12 @@ func TestFindAppModule(t *testing.T) {
 	write(root, "app/build.gradle.kts", "plugins { id(\"com.android.application\") }\n")
 	if got, err := findAppModule(root); err != nil || got != ":app" {
 		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+func TestLogsHintKeepsExplicitDevice(t *testing.T) {
+	r := runResult{Package: "com.example.app", deviceFlag: "work phone"}
+	if got := r.Text(); !strings.Contains(got, "pocketwire logs com.example.app -d 'work phone'") {
+		t.Fatalf("logs command lost the selected device: %s", got)
 	}
 }

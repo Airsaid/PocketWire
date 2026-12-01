@@ -3,8 +3,6 @@ package cli
 import (
 	"os"
 	"testing"
-
-	"github.com/Airsaid/PocketWire/internal/uitree"
 )
 
 func TestConfirmButtonOnHyperOSPrompt(t *testing.T) {
@@ -12,19 +10,22 @@ func TestConfirmButtonOnHyperOSPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	nodes, err := uitree.Parse(data)
+	button, err := parseInstallPrompt(string(data))
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := confirmButton(nodes)
-	if n == nil || n.Text != "继续安装" || n.ID != "android:id/button2" {
-		t.Fatalf("confirmButton = %+v, want 继续安装", n)
+	if button == nil || *button != (installButton{label: "继续安装", x: 346, y: 2431}) {
+		t.Fatalf("got %+v, want 继续安装 at 346,2431", button)
 	}
 }
 
 func TestConfirmButtonIgnoresOtherApps(t *testing.T) {
-	nodes := []uitree.Node{{Text: "安装", Package: "com.example.store", Clickable: true, Enabled: true}}
-	if n := confirmButton(nodes); n != nil {
-		t.Fatalf("confirmButton = %+v, want none", n)
+	const dump = `<hierarchy><node text="安装" package="com.example.store" clickable="true" enabled="true" bounds="[1,1][10,10]"/></hierarchy>`
+	button, err := parseInstallPrompt(dump)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if button != nil {
+		t.Fatalf("got %+v, want no install confirmation", button)
 	}
 }
