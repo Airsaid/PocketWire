@@ -42,7 +42,7 @@ func cmdADB(ctx context.Context, a *App, args []string) (any, error) {
 func cmdMirror(ctx context.Context, a *App, args []string) (any, error) {
 	scrcpy, err := exec.LookPath("scrcpy")
 	if err != nil {
-		return nil, errorf(exitError, "`brew install scrcpy`", "scrcpy is not installed")
+		return nil, errorf(exitError, installHint(toolScrcpy), "scrcpy is not installed")
 	}
 	t, err := a.device(ctx)
 	if err != nil {

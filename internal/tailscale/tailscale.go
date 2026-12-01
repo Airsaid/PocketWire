@@ -13,9 +13,13 @@ func Locate() string {
 	if p, err := exec.LookPath("tailscale"); err == nil {
 		return p
 	}
-	const macApp = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
-	if _, err := os.Stat(macApp); err == nil {
-		return macApp
+	for _, p := range []string{
+		"/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+		`C:\Program Files\Tailscale\tailscale.exe`,
+	} {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
 	}
 	return ""
 }

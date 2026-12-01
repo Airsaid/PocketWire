@@ -15,7 +15,7 @@ Use your Android phone from anywhere: plugged in over USB, or remotely over Tail
 
 ## Install
 
-PocketWire needs Android SDK Platform-Tools (`adb`). Install PocketWire in one of these ways:
+Install PocketWire in one of these ways:
 
 1. **Prebuilt binary**: download the archive for your platform from [Releases](https://github.com/Airsaid/PocketWire/releases), extract it, and put `pocketwire` on your `PATH`.
 2. **Go** (Go 1.25+):
@@ -30,13 +30,17 @@ go install github.com/Airsaid/PocketWire/cmd/pocketwire@latest
 make install            # installs ~/.local/bin/pocketwire; or PREFIX=/usr/local make install
 ```
 
-For remote use, install [Tailscale](https://tailscale.com) on both the computer and the phone, signed in to the same tailnet.
+### Dependencies
 
-```sh
-brew install --cask tailscale    # Mac; install Tailscale on the phone from its app store
-```
+- **adb** (Android SDK Platform-Tools) is required. PocketWire finds it on `PATH`, under `ANDROID_HOME` / `ANDROID_SDK_ROOT`, or in the default Android Studio SDK folder.
+- **[Tailscale](https://tailscale.com)** is needed for remote use, on both the computer and the phone, signed in to the same tailnet. Install it on the phone from its app store.
+- **scrcpy** is optional and only used by `pocketwire mirror`.
 
-Optional: `brew install scrcpy` for screen mirroring.
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| adb | `brew install --cask android-platform-tools` | `sudo apt install adb` (or your distribution's package) | `winget install Google.PlatformTools` |
+| Tailscale | `brew install --cask tailscale` | `curl -fsSL https://tailscale.com/install.sh \| sh` | `winget install Tailscale.Tailscale` |
+| scrcpy | `brew install scrcpy` | `sudo apt install scrcpy` | `winget install Genymobile.scrcpy` |
 
 Tested on macOS with a Xiaomi 15 (HyperOS, Android 16). Linux and Windows builds are provided but have not been tested yet; feedback is welcome.
 
@@ -111,10 +115,16 @@ Android's adb can connect directly to `IP:port`, so there is no need to fake Bon
 3. If Tailscale is installed on the phone later, or the phone changes Wi‑Fi, PocketWire updates the saved addresses the next time it reaches the phone by any route.
 4. Network debugging is turned off when the phone reboots. Plug in USB once and run `pocketwire up` to turn it back on.
 5. When installing over the network (`run`, `install`), the APK is appended in 1 MB chunks to `/data/local/tmp` on the phone, named after its SHA-256. After a drop, PocketWire reconnects and resumes from the bytes already on the phone; if a run does not finish, the next run continues. Once complete, the SHA-256 is verified before `pm install`.
-6. After each successful install, PocketWire caches the APK locally (`~/Library/Caches/pocketwire/apks/` on macOS). On the next network `run`, if the installed version matches the cache, an rsync-style rolling hash finds the changed bytes, only those bytes are sent, and the new APK is rebuilt on the phone from the installed `base.apk`. PocketWire does not use adb's `--fastdeploy` because platform-tools 37 misdetects the device API level and silently falls back to a full transfer.
+6. After each successful install, PocketWire caches the APK under `pocketwire/apks/` in the user cache directory. On the next network `run`, if the installed version matches the cache, an rsync-style rolling hash finds the changed bytes, only those bytes are sent, and the new APK is rebuilt on the phone from the installed `base.apk`. PocketWire does not use adb's `--fastdeploy` because platform-tools 37 misdetects the device API level and silently falls back to a full transfer.
 7. During installation, PocketWire watches the foreground window. When a system installer prompt appears (such as Xiaomi's "USB install" prompt), it taps the "continue install" button by exact text match.
 
-The config file is `pocketwire/config.json` under the system config directory, which is `~/Library/Application Support/pocketwire/config.json` on macOS. Set `POCKETWIRE_CONFIG` to use another path.
+Config and cache locations (set `POCKETWIRE_CONFIG` to use another config file):
+
+| | Config file | Cache |
+|---|---|---|
+| macOS | `~/Library/Application Support/pocketwire/config.json` | `~/Library/Caches/pocketwire/` |
+| Linux | `~/.config/pocketwire/config.json` (`$XDG_CONFIG_HOME`) | `~/.cache/pocketwire/` (`$XDG_CACHE_HOME`) |
+| Windows | `%AppData%\pocketwire\config.json` | `%LocalAppData%\pocketwire\` |
 
 ## Known limitations
 

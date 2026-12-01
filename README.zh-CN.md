@@ -15,7 +15,7 @@
 
 ## 安装
 
-需要 Android SDK Platform-Tools（`adb`）。任选一种方式安装 PocketWire：
+任选一种方式安装 PocketWire：
 
 1. **预编译二进制**：从 [Releases](https://github.com/Airsaid/PocketWire/releases) 下载对应平台的压缩包，解压后把 `pocketwire` 放进 `PATH`。
 2. **Go**（需要 Go 1.25+）：
@@ -30,13 +30,17 @@ go install github.com/Airsaid/PocketWire/cmd/pocketwire@latest
 make install            # 安装到 ~/.local/bin/pocketwire；也可以用 PREFIX=/usr/local make install
 ```
 
-如果要远程使用，电脑和手机都需要安装 [Tailscale](https://tailscale.com)，并登录同一个 tailnet。
+### 依赖
 
-```sh
-brew install --cask tailscale    # Mac；手机在应用商店中安装 Tailscale
-```
+- **adb**（Android SDK Platform-Tools）：必需。PocketWire 会依次在 `PATH`、`ANDROID_HOME` / `ANDROID_SDK_ROOT` 和 Android Studio 默认 SDK 目录中查找。
+- **[Tailscale](https://tailscale.com)**：远程使用时需要。电脑和手机都要安装，并登录同一个 tailnet；手机在应用商店中安装。
+- **scrcpy**：可选，只有 `pocketwire mirror` 会用到。
 
-可选依赖：如果需要投屏操作，运行 `brew install scrcpy`。
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| adb | `brew install --cask android-platform-tools` | `sudo apt install adb`（或发行版对应的包） | `winget install Google.PlatformTools` |
+| Tailscale | `brew install --cask tailscale` | `curl -fsSL https://tailscale.com/install.sh \| sh` | `winget install Tailscale.Tailscale` |
+| scrcpy | `brew install scrcpy` | `sudo apt install scrcpy` | `winget install Genymobile.scrcpy` |
 
 已在 macOS 上使用小米 15（HyperOS，Android 16）验证。Linux 和 Windows 提供预编译版本，但还没有实测，欢迎反馈。
 
@@ -111,10 +115,16 @@ Android 的 adb 可以直接按 `IP:端口` 连接，所以不需要像 RoamRun 
 3. 手机后来安装了 Tailscale，或换了 Wi‑Fi 时，下一次通过任意方式连上手机，PocketWire 都会自动更新保存的地址。
 4. 手机重启后，adb 网络调试会关闭。此时插一次 USB 并运行 `pocketwire up`，就会自动重新开启。
 5. 通过网络安装时（`run`、`install`），APK 会按 1 MB 分块追加到手机的 `/data/local/tmp`，文件名取自内容的 SHA-256。断线后会自动重连，从手机上已有的字节继续传；这次没传完，下次运行也会接着传。传完先校验 SHA-256，再执行 `pm install`。
-6. 每次安装成功后，PocketWire 会把这份 APK 缓存在本机（macOS 上是 `~/Library/Caches/pocketwire/apks/`）。下次通过网络 `run` 时，如果手机上已装版本和缓存一致，就用类似 rsync 的滚动哈希找出变化的字节，只发送这些字节，再在手机上用已装的 `base.apk` 拼出新 APK。PocketWire 没有使用 adb 的 `--fastdeploy`，因为当前 platform-tools 37 会误判设备 API 版本，悄悄退回整包传输。
+6. 每次安装成功后，PocketWire 会把这份 APK 缓存在用户缓存目录的 `pocketwire/apks/` 下。下次通过网络 `run` 时，如果手机上已装版本和缓存一致，就用类似 rsync 的滚动哈希找出变化的字节，只发送这些字节，再在手机上用已装的 `base.apk` 拼出新 APK。PocketWire 没有使用 adb 的 `--fastdeploy`，因为当前 platform-tools 37 会误判设备 API 版本，悄悄退回整包传输。
 7. 安装期间，PocketWire 会检查手机的前台窗口。遇到系统安装器（如小米的“USB 安装提示”）时，按按钮文字精确匹配并点击“继续安装”。
 
-配置文件位于系统配置目录下的 `pocketwire/config.json`。macOS 上是 `~/Library/Application Support/pocketwire/config.json`；也可以用 `POCKETWIRE_CONFIG` 指定位置。
+配置和缓存位置（可以用 `POCKETWIRE_CONFIG` 指定其他配置文件）：
+
+| | 配置文件 | 缓存 |
+|---|---|---|
+| macOS | `~/Library/Application Support/pocketwire/config.json` | `~/Library/Caches/pocketwire/` |
+| Linux | `~/.config/pocketwire/config.json`（`$XDG_CONFIG_HOME`） | `~/.cache/pocketwire/`（`$XDG_CACHE_HOME`） |
+| Windows | `%AppData%\pocketwire\config.json` | `%LocalAppData%\pocketwire\` |
 
 ## 已知限制
 

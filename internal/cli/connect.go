@@ -435,7 +435,7 @@ func (a *App) unreachable(ctx context.Context, name string, dev *config.Device, 
 	st := a.tailscale(ctx)
 	switch {
 	case st == nil:
-		hint = "Tailscale is not installed on this computer (`brew install --cask tailscale`). " + hint
+		hint = "Tailscale is not installed on this computer (" + installHint(toolTailscale) + "). " + hint
 	case !st.Running():
 		hint = "Tailscale is not running on this computer. " + hint
 	case dev.TailscaleName != "":

@@ -189,7 +189,7 @@ func cmdSetup(ctx context.Context, a *App, args []string) (any, error) {
 		res.Warnings = append(res.Warnings, w+"; it still works over USB")
 	}
 	if a.tailscale(ctx) == nil {
-		res.Warnings = append(res.Warnings, "Tailscale is not installed on this computer: `brew install --cask tailscale`, then sign in")
+		res.Warnings = append(res.Warnings, "Tailscale is not installed on this computer: "+installHint(toolTailscale)+", then sign in")
 	}
 	return res, nil
 }
@@ -823,7 +823,7 @@ func cmdDoctor(ctx context.Context, a *App, args []string) (any, error) {
 	st := a.tailscale(ctx)
 	switch {
 	case st == nil:
-		add("tailscale", "warn", "not installed on this computer; the phone is reachable only on the same network", "`brew install --cask tailscale`, open it and sign in")
+		add("tailscale", "warn", "not installed on this computer; the phone is reachable only on the same network", installHint(toolTailscale)+", open it and sign in")
 	case !st.Running():
 		add("tailscale", "warn", "installed but "+st.BackendState, "open Tailscale and connect")
 	default:
@@ -883,7 +883,7 @@ func cmdDoctor(ctx context.Context, a *App, args []string) (any, error) {
 	if p, err := exec.LookPath("scrcpy"); err == nil {
 		add("scrcpy", "ok", p, "")
 	} else {
-		add("scrcpy", "warn", "not installed; only `pocketwire mirror` needs it", "`brew install scrcpy`")
+		add("scrcpy", "warn", "not installed; only `pocketwire mirror` needs it", installHint(toolScrcpy))
 	}
 	if dirs := installedSkills(); len(dirs) > 0 {
 		add("agent skill", "ok", strings.Join(dirs, ", "), "")

@@ -311,7 +311,7 @@ func (a *App) needADB() error {
 	}
 	p, err := adb.Locate()
 	if err != nil {
-		return errorf(exitError, "install Android SDK Platform-Tools (`brew install --cask android-platform-tools`) or set ANDROID_HOME", "adb not found")
+		return errorf(exitError, "install Android SDK Platform-Tools ("+installHint(toolADB)+") or set ANDROID_HOME", "adb not found")
 	}
 	a.adb = adb.Client{Path: p}
 	return nil
