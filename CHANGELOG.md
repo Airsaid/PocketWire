@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-01
+
+### Changed
+
+- Install hints for adb, Tailscale, and scrcpy now match the current OS: Homebrew on macOS, apt or the Tailscale install script on Linux, and winget on Windows.
+- PocketWire now requires Go 1.26. Release binaries are built with a supported Go version that includes the latest standard library security fixes.
+
+### Fixed
+
+- Tailscale is found at its default install location on Windows when it is not on `PATH`.
+
 ## [0.1.0] - 2026-11-30
 
 ### Added
@@ -20,5 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--json` output, stable exit codes, and fix hints for AI agents.
 - `guide` and `init` to print or install the bundled `pocketwire` agent skill.
 
-[Unreleased]: https://github.com/Airsaid/PocketWire/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Airsaid/PocketWire/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Airsaid/PocketWire/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Airsaid/PocketWire/releases/tag/v0.1.0
